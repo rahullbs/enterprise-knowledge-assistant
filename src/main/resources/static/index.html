@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enterprise Knowledge Assistant</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #07111f; color: #e8eef8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top right, #19395d, transparent 36rem), #07111f; }
+    main { max-width: 900px; min-height: 100vh; margin: auto; padding: 2rem 1rem; display: grid; grid-template-rows: auto 1fr auto; gap: 1rem; }
+    header, .card { background: rgba(10, 25, 44, .92); border: 1px solid #244361; border-radius: 16px; box-shadow: 0 18px 60px rgba(0,0,0,.22); }
+    header { padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    h1 { margin: 0; font-size: 1.25rem; } .subtitle, .hint { color: #9eb4cc; font-size: .9rem; }
+    button { border: 0; border-radius: 9px; padding: .7rem 1rem; font: inherit; cursor: pointer; background: #37a6ff; color: #03101d; font-weight: 700; }
+    button.secondary { background: #1c3856; color: #dcecff; } button:disabled { opacity: .6; cursor: wait; }
+    #messages { padding: 1rem; overflow-y: auto; min-height: 340px; display: flex; flex-direction: column; gap: .9rem; }
+    .message { max-width: 82%; padding: .8rem 1rem; border-radius: 12px; line-height: 1.45; white-space: pre-wrap; }
+    .user { align-self: flex-end; background: #1266a3; } .assistant { background: #152d47; }
+    .sources { margin: .7rem 0 0; padding-left: 1.1rem; color: #b8cde1; font-size: .85rem; white-space: normal; }
+    form { display: flex; gap: .7rem; align-items: end; } textarea, input { width: 100%; font: inherit; color: inherit; background: #0c1c2f; border: 1px solid #315674; border-radius: 9px; padding: .8rem; }
+    textarea { min-height: 3.2rem; resize: vertical; } .auth { padding: 1.2rem; display: grid; gap: .7rem; max-width: 450px; margin: 7vh auto; }
+    dialog { border: 0; border-radius: 16px; background: transparent; padding: 0; color: inherit; } dialog::backdrop { background: rgba(0,0,0,.6); }
+    .row { display: flex; justify-content: space-between; gap: .75rem; align-items: center; } #status { min-height: 1.2em; color: #ffbf85; font-size: .85rem; }
+    @media (max-width: 600px) { main { padding: 1rem .7rem; } .message { max-width: 94%; } form { align-items: stretch; flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>Enterprise Knowledge Assistant</h1><div class="subtitle">Ask grounded questions about your uploaded documents.</div></div>
+      <div class="row"><span id="identity" class="hint">Not signed in</span><button id="signOut" class="secondary" hidden>Sign out</button></div>
+    </header>
+    <section id="messages" class="card" aria-live="polite">
+      <div class="message assistant">Welcome. Sign in, upload documents through <a href="/swagger-ui.html">Swagger UI</a>, then ask a question here.</div>
+    </section>
+    <section class="card" style="padding: 1rem"><form id="chatForm"><textarea id="question" maxlength="5000" placeholder="Ask a question about your documents…" required disabled></textarea><button id="send" type="submit" disabled>Send</button></form><div id="status"></div></section>
+  </main>
+
+  <dialog id="authDialog"><form id="authForm" class="card auth" method="dialog">
+    <h2 style="margin:0">Sign in</h2><p class="hint" style="margin:0">New here? Your account will be created automatically if sign-in fails.</p>
+    <input id="email" type="email" autocomplete="email" placeholder="Email address" required>
+    <input id="password" type="password" autocomplete="current-password" minlength="12" placeholder="Password (12+ characters)" required>
+    <button id="authSubmit" type="submit">Continue</button><div id="authStatus" class="hint"></div>
+  </form></dialog>
+
+  <script>
+    const storageKey = 'knowledge-assistant-access-token';
+    const emailKey = 'knowledge-assistant-email';
+    const $ = (selector) => document.querySelector(selector);
+    const dialog = $('#authDialog');
+    let token = sessionStorage.getItem(storageKey);
+
+    function setSignedIn(email) {
+      $('#identity').textContent = email;
+      $('#signOut').hidden = false;
+      $('#question').disabled = false;
+      $('#send').disabled = false;
+      dialog.close();
+    }
+    function setStatus(message = '') { $('#status').textContent = message; }
+    function appendMessage(kind, text, sources = []) {
+      const item = document.createElement('article'); item.className = `message ${kind}`;
+      const answer = document.createElement('div'); answer.textContent = text; item.append(answer);
+      if (sources.length) {
+        const list = document.createElement('ol'); list.className = 'sources';
+        sources.forEach(source => { const li = document.createElement('li'); li.textContent = `${source.filename} — ${source.excerpt}`; list.append(li); });
+        item.append(list);
+      }
+      $('#messages').append(item); item.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+    async function request(path, options = {}) {
+      const headers = new Headers(options.headers || {}); headers.set('Content-Type', 'application/json');
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+      const response = await fetch(path, { ...options, headers });
+      if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error.message || `Request failed (${response.status})`); }
+      return response.json();
+    }
+    async function authenticate(email, password) {
+      try { return await request('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }); }
+      catch (loginError) {
+        if (!loginError.message.includes('401') && !loginError.message.toLowerCase().includes('invalid')) throw loginError;
+        return request('/api/v1/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) });
+      }
+    }
+    $('#authForm').addEventListener('submit', async (event) => {
+      event.preventDefault(); const button = $('#authSubmit'); button.disabled = true; $('#authStatus').textContent = 'Signing in…';
+      try {
+        const email = $('#email').value.trim(); const result = await authenticate(email, $('#password').value);
+        token = result.accessToken; sessionStorage.setItem(storageKey, token); sessionStorage.setItem(emailKey, result.email || email); setSignedIn(result.email || email);
+      } catch (error) { $('#authStatus').textContent = error.message; } finally { button.disabled = false; }
+    });
+    $('#chatForm').addEventListener('submit', async (event) => {
+      event.preventDefault(); const question = $('#question').value.trim(); if (!question) return;
+      const send = $('#send'); send.disabled = true; appendMessage('user', question); $('#question').value = ''; setStatus('Searching your document knowledge base…');
+      try { const result = await request('/api/v1/chat', { method: 'POST', body: JSON.stringify({ question, topK: 5, similarityThreshold: 0.6 }) }); appendMessage('assistant', result.answer, result.sources || []); setStatus(''); }
+      catch (error) { appendMessage('assistant', `I could not answer that: ${error.message}`); setStatus(''); if (error.message.includes('401')) { sessionStorage.removeItem(storageKey); token = null; dialog.showModal(); } }
+      finally { send.disabled = false; }
+    });
+    $('#signOut').addEventListener('click', () => { sessionStorage.removeItem(storageKey); sessionStorage.removeItem(emailKey); token = null; $('#identity').textContent = 'Not signed in'; $('#signOut').hidden = true; $('#question').disabled = true; $('#send').disabled = true; dialog.showModal(); });
+    if (token) setSignedIn(sessionStorage.getItem(emailKey) || 'Signed in'); else dialog.showModal();
+  </script>
+</body>
+</html>

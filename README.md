@@ -69,7 +69,7 @@ docs/
    mvn spring-boot:run
    ```
 
-4. Open Swagger UI at `http://localhost:8080/swagger-ui.html`.
+4. Open the chat client at `http://localhost:8080/` or Swagger UI at `http://localhost:8080/swagger-ui.html`.
 
 The local profile uses PostgreSQL at port `5432`, Redis at `6379`, Kafka at `9092`, LocalStack S3 at `4566`, and Prometheus at `9090`. It defaults to real Amazon Bedrock for AI calls; provide AWS credentials and model access before uploading documents for full processing.
 
@@ -103,6 +103,7 @@ See [.env.example](.env.example) for the complete list.
 | Documents | `POST /api/v1/documents`, `GET /api/v1/documents/{documentId}` |
 | Semantic search | `POST /api/v1/search` |
 | RAG chat | `POST /api/v1/chat` |
+| Built-in chat client | `GET /` |
 | OpenAPI | `GET /api-docs`, `GET /swagger-ui.html` |
 | Health | `GET /actuator/health` |
 | Prometheus | `GET /actuator/prometheus` |

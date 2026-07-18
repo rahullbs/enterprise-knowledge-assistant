@@ -28,6 +28,7 @@ public class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
+                        .requestMatchers("/", "/index.html", "/favicon.ico").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus", "/swagger-ui/**",
                                 "/swagger-ui.html", "/api-docs/**").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
