@@ -1,0 +1,9 @@
+flowchart LR
+    Upload[Document upload transaction] --> U[document-uploaded.v1]
+    U --> Extractor[Document processing consumer]
+    Extractor --> Text[(document_texts)]
+    Extractor --> T[document-text-extracted.v1]
+    T --> Embedder[Embedding processing consumer]
+    Embedder --> Chunks[(document_chunks + vectors)]
+    Embedder --> Ready[Document READY]
+    Extractor -. unrecoverable extraction .-> Failed[Document FAILED]

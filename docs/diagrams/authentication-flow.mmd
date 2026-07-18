@@ -1,0 +1,17 @@
+sequenceDiagram
+    actor User
+    participant API as Auth API
+    participant Security as AuthenticationManager
+    participant DB as PostgreSQL
+    participant Redis
+
+    User->>API: register or login
+    API->>Security: verify BCrypt credentials
+    Security->>DB: find or create user
+    DB-->>Security: user and role
+    Security-->>API: authenticated principal
+    API->>DB: persist hashed refresh token
+    API->>Redis: cache session summary
+    API-->>User: JWT access token + refresh token
+    User->>API: protected request with Bearer token
+    API->>API: validate issuer, signature, expiration, and role

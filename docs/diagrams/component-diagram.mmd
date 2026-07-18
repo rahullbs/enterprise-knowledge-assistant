@@ -1,0 +1,36 @@
+flowchart TB
+    subgraph Delivery
+      AuthController
+      DocumentController
+      SemanticSearchController
+      ChatController
+    end
+    subgraph Application
+      AuthService
+      DocumentService
+      DocumentProcessingService
+      EmbeddingProcessingService
+      SemanticSearchService
+      ChatService
+    end
+    subgraph Infrastructure
+      S3Storage[AmazonS3StorageService]
+      KafkaPublisher
+      KafkaListeners
+      VectorRepository
+      BedrockEmbedding[BedrockEmbeddingService]
+      BedrockLLM[BedrockLLMService]
+      RedisCache
+    end
+    Delivery --> Application
+    DocumentService --> S3Storage
+    DocumentService --> KafkaPublisher
+    KafkaListeners --> DocumentProcessingService
+    KafkaListeners --> EmbeddingProcessingService
+    EmbeddingProcessingService --> BedrockEmbedding
+    EmbeddingProcessingService --> VectorRepository
+    SemanticSearchService --> VectorRepository
+    SemanticSearchService --> BedrockEmbedding
+    ChatService --> SemanticSearchService
+    ChatService --> BedrockLLM
+    Application --> RedisCache

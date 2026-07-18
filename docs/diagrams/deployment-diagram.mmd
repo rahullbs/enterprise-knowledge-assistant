@@ -1,0 +1,10 @@
+flowchart TB
+    Client --> Ingress[Load balancer / API gateway]
+    Ingress --> App[Containerized Spring Boot application]
+    App --> RDS[(RDS PostgreSQL with pgvector)]
+    App --> Cache[(ElastiCache Redis)]
+    App --> MSK[(Amazon MSK)]
+    App --> Bucket[(Amazon S3)]
+    App --> Bedrock[Amazon Bedrock]
+    Prometheus --> App
+    App --> CloudWatch[Centralized logs]

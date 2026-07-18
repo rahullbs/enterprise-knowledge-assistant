@@ -1,0 +1,25 @@
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/enterprise_knowledge}
+    username: ${DATABASE_USERNAME:enterprise_knowledge}
+    password: ${DATABASE_PASSWORD:enterprise_knowledge}
+    hikari:
+      maximum-pool-size: ${DATABASE_POOL_SIZE:10}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+application:
+  storage:
+    endpoint: ${AWS_S3_ENDPOINT:http://localhost:4566}
+    path-style-access: ${AWS_S3_PATH_STYLE_ACCESS:true}
+
+logging:
+  level:
+    com.enterprise.knowledge: DEBUG

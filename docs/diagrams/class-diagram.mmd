@@ -1,0 +1,44 @@
+classDiagram
+    class User {
+      UUID id
+      String email
+      UserRole role
+    }
+    class RefreshToken {
+      UUID id
+      String tokenHash
+      Instant expiresAt
+    }
+    class Document {
+      UUID id
+      String originalFilename
+      DocumentStatus status
+    }
+    class DocumentText {
+      UUID id
+      String extractedText
+    }
+    class DocumentChunk {
+      UUID id
+      int chunkIndex
+      String content
+      vector embedding
+    }
+    class StorageService {
+      <<interface>>
+      upload(StorageObject)
+      download(key)
+      delete(key)
+    }
+    class EmbeddingService {
+      <<interface>>
+      embed(text)
+    }
+    class LLMService {
+      <<interface>>
+      generate(systemPrompt, userPrompt)
+    }
+    User "1" --> "*" Document : owns
+    User "1" --> "*" RefreshToken
+    Document "1" --> "0..1" DocumentText
+    Document "1" --> "*" DocumentChunk

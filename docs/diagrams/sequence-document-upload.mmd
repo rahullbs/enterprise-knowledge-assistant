@@ -1,0 +1,20 @@
+sequenceDiagram
+    actor User
+    participant API as Document API
+    participant Validator as Upload Validator
+    participant S3 as S3 Storage
+    participant DB as PostgreSQL
+    participant Kafka
+    participant Worker as Processor
+
+    User->>API: POST /api/v1/documents (Bearer token, file)
+    API->>Validator: validate media type, filename, size
+    Validator-->>API: normalized metadata
+    API->>S3: store original file
+    S3-->>API: object stored
+    API->>DB: save document metadata (UPLOADED)
+    API->>Kafka: document-uploaded.v1
+    API-->>User: 202 Accepted + document ID
+    Kafka->>Worker: consume upload event
+    Worker->>S3: retrieve object
+    Worker->>DB: save extracted text and emit next event

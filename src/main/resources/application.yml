@@ -1,0 +1,93 @@
+spring:
+  application:
+    name: enterprise-knowledge-assistant
+  profiles:
+    default: local
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 25MB
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    consumer:
+      group-id: document-processor
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.enterprise.knowledge.messaging
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      percentiles:
+        http.server.requests: 0.5,0.95,0.99
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+application:
+  storage:
+    bucket: ${AWS_S3_BUCKET:enterprise-knowledge-assistant-local}
+    region: ${AWS_REGION:ap-south-1}
+    endpoint: ${AWS_S3_ENDPOINT:}
+    path-style-access: ${AWS_S3_PATH_STYLE_ACCESS:false}
+  ai:
+    region: ${AWS_REGION:ap-south-1}
+    chat-model: ${BEDROCK_CHAT_MODEL:amazon.nova-lite-v1:0}
+    embedding-model: ${BEDROCK_EMBEDDING_MODEL:amazon.titan-embed-text-v2:0}
+    embedding-dimensions: ${BEDROCK_EMBEDDING_DIMENSIONS:1024}
+    chunk-size: ${DOCUMENT_CHUNK_SIZE:1000}
+    chunk-overlap: ${DOCUMENT_CHUNK_OVERLAP:200}
+    chat-max-tokens: ${BEDROCK_CHAT_MAX_TOKENS:1024}
+    chat-temperature: ${BEDROCK_CHAT_TEMPERATURE:0.2}
+  search:
+    default-top-k: ${SEARCH_DEFAULT_TOP_K:5}
+    default-similarity-threshold: ${SEARCH_DEFAULT_SIMILARITY_THRESHOLD:0.70}
+  cache:
+    search-ttl-seconds: ${CACHE_SEARCH_TTL_SECONDS:300}
+    chat-ttl-seconds: ${CACHE_CHAT_TTL_SECONDS:300}
+    session-ttl-seconds: ${CACHE_SESSION_TTL_SECONDS:1800}
+  messaging:
+    document-uploaded-topic: ${KAFKA_DOCUMENT_UPLOADED_TOPIC:document-uploaded.v1}
+    document-text-extracted-topic: ${KAFKA_DOCUMENT_TEXT_EXTRACTED_TOPIC:document-text-extracted.v1}
+  security:
+    jwt:
+      issuer: ${JWT_ISSUER:enterprise-knowledge-assistant}
+      secret: ${JWT_SECRET:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+      access-token-ttl-seconds: ${JWT_ACCESS_TOKEN_TTL_SECONDS:900}
+      refresh-token-ttl-seconds: ${JWT_REFRESH_TOKEN_TTL_SECONDS:2592000}

@@ -1,0 +1,14 @@
+spring:
+  kafka:
+    listener:
+      auto-startup: false
+    admin:
+      fail-fast: false
+  data:
+    redis:
+      host: localhost
+      port: 6399
+
+logging:
+  level:
+    org.testcontainers: INFO

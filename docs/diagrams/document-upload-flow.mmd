@@ -1,0 +1,13 @@
+flowchart TD
+    Start[Authenticated upload] --> Validate{PDF, DOCX, or TXT\nand <= 25 MiB?}
+    Validate -- No --> Reject[400 validation response]
+    Validate -- Yes --> Hash[Calculate SHA-256]
+    Hash --> Store[Store original in S3]
+    Store --> Metadata[Persist metadata as UPLOADED]
+    Metadata --> Event[Publish document-uploaded.v1]
+    Event --> Accepted[202 Accepted]
+    Event --> Extract[Kafka extraction worker]
+    Extract --> Text[Persist extracted text]
+    Text --> EmbedEvent[Publish document-text-extracted.v1]
+    EmbedEvent --> Embed[Chunk and embed worker]
+    Embed --> Ready[Persist vectors and mark READY]

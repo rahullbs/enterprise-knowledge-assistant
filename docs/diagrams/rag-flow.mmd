@@ -1,0 +1,18 @@
+sequenceDiagram
+    actor User
+    participant Chat as Chat API
+    participant Search as Semantic Search
+    participant Embed as Titan Embeddings
+    participant Vector as pgvector
+    participant LLM as Bedrock Nova
+
+    User->>Chat: POST /api/v1/chat
+    Chat->>Search: retrieve owner-scoped context
+    Search->>Embed: embed question
+    Embed-->>Search: query vector
+    Search->>Vector: cosine similarity query
+    Vector-->>Search: relevant chunks
+    Search-->>Chat: sources
+    Chat->>LLM: grounded prompt with numbered context
+    LLM-->>Chat: cited answer
+    Chat-->>User: answer and source list

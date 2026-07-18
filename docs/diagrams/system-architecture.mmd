@@ -1,0 +1,18 @@
+flowchart LR
+    User[Authenticated user] --> API[Spring Boot API]
+    API --> Auth[JWT and RBAC]
+    API --> Docs[Document service]
+    API --> Search[Semantic search]
+    API --> Chat[RAG chat]
+    Docs --> S3[(Amazon S3 / LocalStack)]
+    Docs --> DB[(PostgreSQL + pgvector)]
+    Docs --> Kafka[(Kafka)]
+    Kafka --> Processor[Extraction processor]
+    Processor --> Bedrock[Amazon Bedrock]
+    Processor --> DB
+    Search --> Bedrock
+    Search --> DB
+    Chat --> Search
+    Chat --> Bedrock
+    API --> Redis[(Redis)]
+    API --> Prometheus[Prometheus]

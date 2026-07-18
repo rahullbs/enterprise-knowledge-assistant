@@ -1,0 +1,39 @@
+erDiagram
+    USERS ||--o{ REFRESH_TOKENS : owns
+    USERS ||--o{ DOCUMENTS : owns
+    DOCUMENTS ||--o| DOCUMENT_TEXTS : has
+    DOCUMENTS ||--o{ DOCUMENT_CHUNKS : contains
+
+    USERS {
+      uuid id PK
+      varchar email UK
+      varchar password_hash
+      varchar role
+      boolean enabled
+    }
+    REFRESH_TOKENS {
+      uuid id PK
+      uuid user_id FK
+      varchar token_hash UK
+      timestamptz expires_at
+      timestamptz revoked_at
+    }
+    DOCUMENTS {
+      uuid id PK
+      uuid owner_id FK
+      varchar storage_key UK
+      varchar status
+      varchar checksum_sha256
+    }
+    DOCUMENT_TEXTS {
+      uuid id PK
+      uuid document_id FK
+      text extracted_text
+    }
+    DOCUMENT_CHUNKS {
+      uuid id PK
+      uuid document_id FK
+      int chunk_index
+      text content
+      vector embedding
+    }

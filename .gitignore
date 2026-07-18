@@ -1,0 +1,21 @@
+# Build output
+target/
+*.class
+
+# IDE files
+.idea/
+*.iml
+.project
+.classpath
+.settings/
+
+# Local runtime data and secrets
+.env
+.env.*
+!.env.example
+data/
+logs/
+
+# Operating-system files
+.DS_Store
+Thumbs.db
