@@ -201,12 +201,23 @@ Prometheus scrapes `/actuator/prometheus`. Important metrics include `http_serve
 
 ## Screenshots
 
-Add deployment-specific screenshots here for the chat client, Swagger UI, Prometheus dashboards, and operational alerts. The recommended capture set is:
+The following illustrative previews show the PoC experience. Replace them with captures from the target deployment before a production launch.
 
-- Chat client showing a cited answer after a document upload
-- Swagger UI showing the authenticated document-upload endpoint
-- Prometheus graph for `knowledge_chat_latency` and `knowledge_embedding_latency`
-- Alert view for elevated HTTP errors, Kafka consumer lag, or database latency
+### Chat client
+
+![Chat client with cited answer](docs/images/chat-client-preview.svg)
+
+### Swagger UI
+
+![Swagger API explorer](docs/images/swagger-preview.svg)
+
+### Prometheus dashboard
+
+![Prometheus metrics dashboard](docs/images/prometheus-preview.svg)
+
+### Operational alerts
+
+![Operational alert dashboard](docs/images/alert-preview.svg)
 
 ## Future enhancements
 
