@@ -2,6 +2,40 @@
 
 Enterprise Knowledge Assistant is a secure Retrieval-Augmented Generation (RAG) platform for enterprise document intelligence. Authenticated users upload PDF, DOCX, and TXT documents; the platform extracts and embeds their content asynchronously; then owner-scoped semantic search and grounded chat deliver cited answers through Amazon Bedrock.
 
+## Proof of concept
+
+This repository is a runnable product proof of concept, not just an API skeleton. It includes a complete document-to-answer path:
+
+1. A user registers or signs in through the built-in web client.
+2. The user uploads a PDF, DOCX, or TXT document through Swagger UI or the API.
+3. The document is stored in S3-compatible storage and processed asynchronously through Kafka.
+4. Text is extracted, chunked, embedded with Amazon Bedrock, and stored in PostgreSQL with pgvector.
+5. The user asks a question in the web client and receives a grounded answer with source citations.
+
+The local environment uses Docker Compose for PostgreSQL, Redis, Kafka, LocalStack S3, and Prometheus. Amazon Bedrock remains a real AWS dependency, so valid AWS credentials and model access are needed for the full ingestion and chat experience.
+
+### PoC demo
+
+1. Configure a Base64-encoded `JWT_SECRET` and AWS credentials with access to the configured Bedrock models.
+2. Start the local dependencies:
+
+   ```bash
+   docker compose up -d postgres redis zookeeper kafka localstack prometheus
+   ```
+
+3. Start the API:
+
+   ```bash
+   mvn spring-boot:run
+   ```
+
+4. Open the [chat client](http://localhost:8080/) and create an account.
+5. Open [Swagger UI](http://localhost:8080/swagger-ui.html), authenticate, and upload a sample document through `POST /api/v1/documents`.
+6. Wait for asynchronous processing to finish, then ask a question in the chat client. Answers include the relevant source excerpts.
+7. Inspect [Prometheus](http://localhost:9090) and query the application metrics described in the Observability section.
+
+> The web client is intentionally lightweight: it demonstrates registration, sign-in, JWT-protected chat, and citations without requiring a separate frontend build or deployment.
+
 ## Capabilities
 
 - JWT authentication with rotating refresh tokens and `USER` / `ADMIN` roles
@@ -12,6 +46,17 @@ Enterprise Knowledge Assistant is a secure Retrieval-Augmented Generation (RAG) 
 - Grounded RAG answers with source citations
 - Redis caching for search, chat, and session summaries
 - Prometheus-ready Micrometer metrics and Actuator health endpoints
+
+## Product experience
+
+| Surface | Purpose |
+| --- | --- |
+| Built-in chat client (`/`) | Register/sign in, ask document questions, and view citations |
+| Swagger UI (`/swagger-ui.html`) | Explore, authenticate against, and test every API endpoint |
+| REST API (`/api/v1/**`) | Integrate uploads, search, and chat with another web or mobile client |
+| Prometheus (`:9090`) | Inspect application, database, embedding, chat, and cache metrics locally |
+
+The application keeps each user's documents and retrieval context owner-scoped. JWT access tokens secure the API; refresh tokens are rotated server-side. The chat response is grounded in retrieved chunks rather than relying on a general model response alone.
 
 ## Architecture
 
@@ -71,7 +116,7 @@ docs/
 
 4. Open the chat client at `http://localhost:8080/` or Swagger UI at `http://localhost:8080/swagger-ui.html`.
 
-The local profile uses PostgreSQL at port `5432`, Redis at `6379`, Kafka at `9092`, LocalStack S3 at `4566`, and Prometheus at `9090`. It defaults to real Amazon Bedrock for AI calls; provide AWS credentials and model access before uploading documents for full processing.
+The local profile uses PostgreSQL at port `5432`, Redis at `6379`, Kafka at `9092`, LocalStack S3 at `4566`, and Prometheus at `9090`. It defaults to real Amazon Bedrock for AI calls; provide AWS credentials and model access before uploading documents for full processing. Without Bedrock access, the service and UI start normally, but asynchronous embedding and grounded chat cannot complete.
 
 To run the entire stack, including the application container:
 
@@ -94,6 +139,18 @@ docker compose up --build
 | `JWT_SECRET` | Base64-encoded HMAC key; unique per environment |
 
 See [.env.example](.env.example) for the complete list.
+
+### AWS credentials for the PoC
+
+When running the API directly from your workstation, the AWS SDK uses the standard credential provider chain. You can sign in with AWS SSO, export temporary credentials, or select a named profile before starting the application:
+
+```bash
+export AWS_PROFILE=your-profile
+export AWS_REGION=ap-south-1
+mvn spring-boot:run
+```
+
+For the containerized application, pass valid AWS credentials as environment variables. LocalStack is used only for the document bucket; Bedrock calls still go to AWS.
 
 ## API
 
@@ -122,7 +179,21 @@ Tests use JUnit 5, Mockito, Spring Test, and Testcontainers. The pgvector integr
 
 ## AWS deployment
 
-Build and publish the application image, then deploy it to ECS, EKS, or another container platform. Use the `aws` profile and supply managed service endpoints through environment variables. Grant the workload identity least-privilege access to its S3 bucket and the configured Bedrock models. Run Flyway migrations as part of the deployment release process before shifting traffic.
+Build and publish the application image, then deploy it to ECS, EKS, or another container platform. Use the Spring `aws` profile and supply managed service endpoints through environment variables. Grant the workload identity least-privilege access to its S3 bucket and the configured Bedrock models. Run Flyway migrations as part of the deployment release process before shifting traffic.
+
+Recommended production topology:
+
+| Concern | Managed service |
+| --- | --- |
+| Application runtime | ECS/Fargate, EKS, or another container platform |
+| Relational data and vectors | Amazon RDS PostgreSQL with pgvector |
+| Object storage | Amazon S3 |
+| Asynchronous processing | Amazon MSK or Kafka-compatible service |
+| Cache | Amazon ElastiCache for Redis |
+| AI inference | Amazon Bedrock |
+| Metrics and alerting | Prometheus-compatible scraper and alert manager |
+
+Release sequence: run Flyway migration job, deploy the application with the managed-service endpoints, verify `/actuator/health`, verify `/actuator/prometheus`, then shift traffic. Use a workload role rather than static access keys; it should be limited to the document bucket and the configured Bedrock model invocations.
 
 ## Observability
 
@@ -130,7 +201,12 @@ Prometheus scrapes `/actuator/prometheus`. Important metrics include `http_serve
 
 ## Screenshots
 
-Add deployment-specific screenshots here for Swagger UI, the chat client, Prometheus dashboards, and operational alerts.
+Add deployment-specific screenshots here for the chat client, Swagger UI, Prometheus dashboards, and operational alerts. The recommended capture set is:
+
+- Chat client showing a cited answer after a document upload
+- Swagger UI showing the authenticated document-upload endpoint
+- Prometheus graph for `knowledge_chat_latency` and `knowledge_embedding_latency`
+- Alert view for elevated HTTP errors, Kafka consumer lag, or database latency
 
 ## Future enhancements
 
@@ -140,6 +216,10 @@ Add deployment-specific screenshots here for Swagger UI, the chat client, Promet
 - Asynchronous document deletion and retention policies
 - Streaming responses for chat
 - Dead-letter topics and operational replay tooling
+
+## PoC boundaries
+
+This project is suitable for a product demonstration and as a production-oriented foundation. Before a broad production rollout, add organization-level tenancy and authorization, complete the document lifecycle and retention controls, configure model guardrails and cost limits, and deploy dashboards and alerts that match the target environment's reliability requirements.
 
 ## License
 
